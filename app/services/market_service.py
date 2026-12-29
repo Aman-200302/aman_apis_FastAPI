@@ -64,3 +64,39 @@ def fetch_stock_quote(symbol: str) -> MarketQuote:
         fifty_two_week_low=info.get("fiftyTwoWeekLow"),
         sector=info.get("sector"),
     )
+
+
+def fetch_price_history(symbol: str, period: str = "1y"):
+    """Fetch historical closing prices as a pandas Series indexed by date."""
+    import pandas as pd
+    import yfinance as yf
+
+    normalized = normalize_indian_symbol(symbol)
+    try:
+        ticker = yf.Ticker(normalized)
+        hist = ticker.history(period=period)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Failed to fetch historical data for {normalized}: {exc}",
+        ) from exc
+
+    if hist is None or hist.empty or "Close" not in hist:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Historical price data not found for symbol '{normalized}'",
+        )
+
+    closes = hist["Close"].dropna().astype(float)
+    if len(closes) < 2:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Insufficient historical data for symbol '{normalized}'",
+        )
+
+    # Normalize index to timezone-naive dates so symbols align cleanly
+    if isinstance(closes.index, pd.DatetimeIndex):
+        closes.index = closes.index.tz_localize(None).normalize()
+    closes.name = normalized
+    return closes
+
