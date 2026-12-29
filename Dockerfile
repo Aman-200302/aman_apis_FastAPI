@@ -11,6 +11,7 @@ RUN pip install --no-cache-dir --upgrade pip && \
 
 COPY main.py .
 COPY app/ ./app/
+COPY frontend/ ./frontend/
 
 EXPOSE 8000
 

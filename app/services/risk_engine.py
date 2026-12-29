@@ -181,6 +181,15 @@ def build_risk_metrics(
             detail="Insufficient overlapping historical price data across holdings.",
         )
 
+    # Filter out non-positive or non-finite prices to prevent inf/NaN returns
+    prices_df = prices_df.replace([np.inf, -np.inf], np.nan)
+    prices_df = prices_df[(prices_df > 0).all(axis=1)].dropna()
+    if len(prices_df) < 2:
+        raise HTTPException(
+            status_code=400,
+            detail="Insufficient valid positive historical price data across holdings.",
+        )
+
     # Compute weights using the latest close price from historical data
     latest_prices = prices_df.iloc[-1]
     position_values = {h.symbol: float(h.quantity * latest_prices[h.symbol]) for h in holdings}
@@ -212,7 +221,7 @@ def build_risk_metrics(
     alerts = _compute_concentration_alerts(holding_weights, sector_allocation)
 
     # Daily returns matrix
-    returns_df = prices_df[symbols].pct_change().dropna()
+    returns_df = prices_df[symbols].pct_change().replace([np.inf, -np.inf], np.nan).dropna()
     if returns_df.empty:
         raise HTTPException(status_code=400, detail="Not enough return observations to compute risk metrics.")
 

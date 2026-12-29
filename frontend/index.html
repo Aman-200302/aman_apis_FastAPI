@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aman's India Stock Portfolio Manager</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f5c4d'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia,serif' font-size='20' fill='white'%3E%E2%82%B9%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Manage Indian NSE/BSE stock holdings, analyze portfolio risk, explore diversifying suggestions, and optimize rebalancing weights." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/ui/styles.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">₹</div>
+        <div>
+          <h1 class="brand-title">Aman's Portfolio</h1>
+          <p class="brand-subtitle">India Equity Manager · NSE / BSE</p>
+        </div>
+      </div>
+
+      <nav class="tab-nav" aria-label="Primary sections" role="tablist">
+        <button id="tab-overview" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-overview" data-tab="overview">
+          Overview
+        </button>
+        <button id="tab-analytics" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-analytics" data-tab="analytics">
+          Risk analytics
+        </button>
+        <button id="tab-recommendations" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-recommendations" data-tab="recommendations">
+          Suggestions
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button id="btn-refresh" class="btn btn-ghost" type="button" title="Refresh portfolio data">
+          Refresh
+        </button>
+        <button id="btn-open-holding" class="btn btn-primary" type="button">
+          Add holding
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="page-container">
+    <!-- Quick quote lookup strip -->
+    <section class="quote-bar" aria-label="Quick NSE quote lookup">
+      <form id="quote-form" class="quote-form">
+        <label for="quote-symbol" class="sr-only">Stock ticker symbol</label>
+        <input id="quote-symbol" type="text" placeholder="Check live quote — e.g. TCS, RELIANCE, INFY.BO" autocomplete="off" />
+        <button type="submit" class="btn btn-secondary">Lookup quote</button>
+      </form>
+      <div id="quote-result" class="quote-result" aria-live="polite"></div>
+    </section>
+
+    <!-- TAB 1: OVERVIEW & HOLDINGS -->
+    <section id="panel-overview" class="tab-panel active" role="tabpanel" aria-labelledby="tab-overview">
+      <div class="kpi-grid" aria-label="Portfolio summary metrics">
+        <article class="kpi-card">
+          <span class="kpi-label">Total invested</span>
+          <span id="kpi-invested" class="kpi-value mono">₹0.00</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Current value</span>
+          <span id="kpi-current" class="kpi-value mono">—</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Unrealized P&amp;L</span>
+          <span id="kpi-pnl" class="kpi-value mono">—</span>
+          <span id="kpi-pnl-pct" class="kpi-meta mono"></span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Holdings</span>
+          <span id="kpi-count" class="kpi-value mono">0</span>
+        </article>
+      </div>
+
+      <div id="overview-alerts" class="alerts-stack" aria-live="polite"></div>
+
+      <div class="split-layout">
+        <section class="panel-card" aria-labelledby="holdings-heading">
+          <div class="panel-header">
+            <h2 id="holdings-heading">Holdings</h2>
+            <button id="btn-open-trade" class="btn btn-secondary" type="button">Log trade</button>
+          </div>
+          <div id="holdings-container" class="table-wrap">
+            <p class="empty-state">Loading holdings…</p>
+          </div>
+        </section>
+
+        <aside class="side-stack">
+          <section class="panel-card" aria-labelledby="sector-heading">
+            <div class="panel-header">
+              <h2 id="sector-heading">Sector allocation</h2>
+            </div>
+            <div id="sector-bars" class="sector-bars">
+              <p class="empty-state">No holdings yet.</p>
+            </div>
+          </section>
+
+          <section class="panel-card" aria-labelledby="tx-heading">
+            <div class="panel-header">
+              <h2 id="tx-heading">Recent trades</h2>
+            </div>
+            <div id="transactions-list" class="tx-list">
+              <p class="empty-state">No trades logged yet.</p>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: RISK ANALYTICS -->
+    <section id="panel-analytics" class="tab-panel" role="tabpanel" aria-labelledby="tab-analytics" hidden>
+      <div class="controls-bar">
+        <div class="control-group">
+          <label for="risk-period">Lookback period</label>
+          <select id="risk-period">
+            <option value="3mo">3 months</option>
+            <option value="6mo">6 months</option>
+            <option value="1y" selected>1 year</option>
+            <option value="2y">2 years</option>
+          </select>
+        </div>
+        <button id="btn-run-risk" class="btn btn-primary" type="button">Analyze risk</button>
+      </div>
+
+      <div id="risk-error" class="inline-notice" hidden></div>
+
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">Annualized return</span>
+          <span id="risk-return" class="kpi-value mono">—</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Annualized volatility</span>
+          <span id="risk-vol" class="kpi-value mono">—</span>
+          <span id="risk-level" class="kpi-meta"></span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Sharpe ratio</span>
+          <span id="risk-sharpe" class="kpi-value mono">—</span>
+          <span id="risk-rf" class="kpi-meta"></span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Max drawdown</span>
+          <span id="risk-drawdown" class="kpi-value mono loss">—</span>
+        </article>
+      </div>
+
+      <div class="split-layout">
+        <section class="panel-card" aria-labelledby="corr-heading">
+          <div class="panel-header">
+            <h2 id="corr-heading">Correlation matrix</h2>
+            <span class="muted-note">Lower values reduce joint drawdowns</span>
+          </div>
+          <div id="corr-container" class="table-wrap">
+            <p class="empty-state">Click "Analyze risk" to compute correlations from historical data.</p>
+          </div>
+        </section>
+
+        <section class="panel-card" aria-labelledby="div-heading">
+          <div class="panel-header">
+            <h2 id="div-heading">Diversification score</h2>
+          </div>
+          <div id="div-gauge" class="gauge-wrap">
+            <p class="empty-state">Run risk analysis to view score.</p>
+          </div>
+          <div id="risk-alerts" class="alerts-stack"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- TAB 3: SUGGESTIONS & REBALANCING -->
+    <section id="panel-recommendations" class="tab-panel" role="tabpanel" aria-labelledby="tab-recommendations" hidden>
+      <section class="panel-card" aria-labelledby="suggest-heading">
+        <div class="panel-header wrap-gap">
+          <div>
+            <h2 id="suggest-heading">Diversifying stock &amp; ETF suggestions</h2>
+            <p class="muted-note">Scored for low correlation, missing sector balance, Sharpe ratio, and stability.</p>
+          </div>
+          <div class="inline-controls">
+            <label for="rec-profile" class="sr-only">Risk profile</label>
+            <select id="rec-profile">
+              <option value="low">Low risk</option>
+              <option value="medium" selected>Medium risk</option>
+              <option value="high">High risk</option>
+            </select>
+            <label for="rec-period" class="sr-only">Period</label>
+            <select id="rec-period">
+              <option value="6mo">6 months</option>
+              <option value="1y" selected>1 year</option>
+              <option value="2y">2 years</option>
+            </select>
+            <button id="btn-load-recs" class="btn btn-primary" type="button">Find suggestions</button>
+          </div>
+        </div>
+        <div id="recs-container" class="rec-grid">
+          <p class="empty-state">Click "Find suggestions" to score Indian NSE candidates against your portfolio.</p>
+        </div>
+      </section>
+
+      <section class="panel-card mt-lg" aria-labelledby="rebalance-heading">
+        <div class="panel-header wrap-gap">
+          <div>
+            <h2 id="rebalance-heading">Portfolio rebalancer</h2>
+            <p class="muted-note">SLSQP optimization to reduce risk or maximize risk-adjusted return.</p>
+          </div>
+          <div class="inline-controls">
+            <label for="reb-strategy" class="sr-only">Strategy</label>
+            <select id="reb-strategy">
+              <option value="max_sharpe">Max Sharpe ratio</option>
+              <option value="min_variance">Minimum variance</option>
+            </select>
+            <label for="reb-max-w" class="sr-only">Max weight %</label>
+            <input id="reb-max-w" type="number" min="10" max="100" step="5" value="40" title="Maximum weight per stock (%)" class="num-input" />
+            <button id="btn-run-rebalance" class="btn btn-secondary" type="button">Run rebalance</button>
+          </div>
+        </div>
+        <div id="rebalance-result">
+          <p class="empty-state">Requires at least 2 holdings. Choose a strategy and click "Run rebalance".</p>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Educational and analytical tool only. Not SEBI-registered investment or financial advice.</p>
+  </footer>
+
+  <!-- MODAL: ADD HOLDING -->
+  <dialog id="modal-holding" class="modal" aria-labelledby="modal-holding-title">
+    <form id="form-holding" class="modal-form" method="dialog">
+      <div class="modal-header">
+        <h2 id="modal-holding-title">Add holding</h2>
+        <button type="button" class="icon-close" data-close="modal-holding" aria-label="Close modal">&times;</button>
+      </div>
+      <div id="holding-form-error" class="inline-notice" hidden></div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="holding-symbol">Ticker symbol (NSE/BSE)</label>
+          <input id="holding-symbol" name="symbol" type="text" required placeholder="e.g. TCS or RELIANCE.NS" />
+        </div>
+        <div class="field">
+          <label for="holding-sector">Sector (optional)</label>
+          <input id="holding-sector" name="sector" type="text" placeholder="e.g. Technology, Financials" />
+        </div>
+        <div class="field">
+          <label for="holding-qty">Quantity</label>
+          <input id="holding-qty" name="quantity" type="number" step="any" min="0.0001" required placeholder="10" />
+        </div>
+        <div class="field">
+          <label for="holding-price">Average buy price (₹)</label>
+          <input id="holding-price" name="avg_buy_price" type="number" step="any" min="0.01" required placeholder="3800" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close="modal-holding">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save holding</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: LOG TRADE -->
+  <dialog id="modal-trade" class="modal" aria-labelledby="modal-trade-title">
+    <form id="form-trade" class="modal-form" method="dialog">
+      <div class="modal-header">
+        <h2 id="modal-trade-title">Log trade</h2>
+        <button type="button" class="icon-close" data-close="modal-trade" aria-label="Close modal">&times;</button>
+      </div>
+      <div id="trade-form-error" class="inline-notice" hidden></div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="trade-symbol">Ticker symbol</label>
+          <input id="trade-symbol" name="symbol" type="text" required placeholder="e.g. INFY" />
+        </div>
+        <div class="field">
+          <label for="trade-type">Type</label>
+          <select id="trade-type" name="type">
+            <option value="BUY">BUY</option>
+            <option value="SELL">SELL</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="trade-qty">Quantity</label>
+          <input id="trade-qty" name="quantity" type="number" step="any" min="0.0001" required placeholder="5" />
+        </div>
+        <div class="field">
+          <label for="trade-price">Execution price (₹)</label>
+          <input id="trade-price" name="price" type="number" step="any" min="0.01" required placeholder="1600" />
+        </div>
+        <div class="field field-full">
+          <label for="trade-sector">Sector (optional for new BUY)</label>
+          <input id="trade-sector" name="sector" type="text" placeholder="e.g. Technology" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close="modal-trade">Cancel</button>
+        <button type="submit" class="btn btn-primary">Record trade</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/ui/app.js"></script>
+</body>
+</html>

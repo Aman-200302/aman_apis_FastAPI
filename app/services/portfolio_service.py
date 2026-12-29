@@ -16,6 +16,19 @@ from app.schemas.portfolio import (
 from app.services.market_service import fetch_stock_quote, normalize_indian_symbol
 
 
+QTY_TOLERANCE = 1e-9
+
+
+def _normalize_sector(sector: Optional[str]) -> Optional[str]:
+    if sector is None:
+        return None
+    cleaned = sector.strip()
+    if not cleaned:
+        return None
+    # Preserve common uppercase acronyms (e.g., FMCG, ETF) while title-casing normal words
+    return " ".join(w if w.isupper() and len(w) <= 5 else w.capitalize() for w in cleaned.split())
+
+
 def get_or_create_default_portfolio(db: Session) -> Portfolio:
     portfolio = db.query(Portfolio).order_by(Portfolio.id.asc()).first()
     if portfolio is None:
@@ -49,7 +62,7 @@ def add_holding(db: Session, payload: HoldingCreate) -> Holding:
     holding = Holding(
         portfolio_id=portfolio.id,
         symbol=symbol,
-        sector=payload.sector,
+        sector=_normalize_sector(payload.sector),
         quantity=payload.quantity,
         avg_buy_price=payload.avg_buy_price,
     )
@@ -86,7 +99,7 @@ def update_holding(db: Session, symbol: str, payload: HoldingUpdate) -> Holding:
     if payload.avg_buy_price is not None:
         holding.avg_buy_price = payload.avg_buy_price
     if payload.sector is not None:
-        holding.sector = payload.sector
+        holding.sector = _normalize_sector(payload.sector)
 
     db.commit()
     db.refresh(holding)
@@ -112,6 +125,7 @@ def delete_holding(db: Session, symbol: str) -> None:
 def record_transaction(db: Session, payload: TransactionCreate) -> Transaction:
     portfolio = get_or_create_default_portfolio(db)
     symbol = normalize_indian_symbol(payload.symbol)
+    normalized_sector = _normalize_sector(payload.sector)
 
     holding = (
         db.query(Holding)
@@ -128,19 +142,19 @@ def record_transaction(db: Session, payload: TransactionCreate) -> Transaction:
             )
             holding.quantity = total_qty
             holding.avg_buy_price = round(weighted_cost / total_qty, 4)
-            if payload.sector and not holding.sector:
-                holding.sector = payload.sector
+            if normalized_sector and not holding.sector:
+                holding.sector = normalized_sector
         else:
             holding = Holding(
                 portfolio_id=portfolio.id,
                 symbol=symbol,
-                sector=payload.sector,
+                sector=normalized_sector,
                 quantity=payload.quantity,
                 avg_buy_price=payload.price,
             )
             db.add(holding)
     else:  # SELL
-        if not holding or holding.quantity < payload.quantity:
+        if not holding or holding.quantity + QTY_TOLERANCE < payload.quantity:
             available = holding.quantity if holding else 0.0
             raise HTTPException(
                 status_code=400,
@@ -150,10 +164,10 @@ def record_transaction(db: Session, payload: TransactionCreate) -> Transaction:
                 ),
             )
         remaining = holding.quantity - payload.quantity
-        if remaining == 0:
+        if remaining <= QTY_TOLERANCE:
             db.delete(holding)
         else:
-            holding.quantity = remaining
+            holding.quantity = round(remaining, 8)
 
     tx = Transaction(
         portfolio_id=portfolio.id,
